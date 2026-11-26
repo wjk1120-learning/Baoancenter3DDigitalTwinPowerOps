@@ -50,6 +50,10 @@ const GRID_HALF = 520
 /** 外圈路离内圈路的间距（福永原值 52×2.5=130m——福永楼群大合适；宝中楼群小，
  *  2026-11-17 用户反馈"路网方块太大很分散"，缩到 28×2.5=70m 让园区紧凑） */
 const SEC_SPACING = 28
+const OUTER_GAP = SEC_SPACING * 2.5
+/** 南侧外圈路额外南移（2026-11-26 用户反馈：门诊楼前大道以南的长条草坪不该被
+ *  外圈路拦腰截断，该路单独再往南让出整片绿地；其余三边仍 OUTER_GAP） */
+const SOUTH_OUTER_EXTRA = 40
 
 interface Rect {
   minX: number
@@ -306,9 +310,8 @@ function listRoadJunctions(southCz: number, yard: Rect): Pt[] {
   const northCz = yard.minZ - SIDEWALK_W - GREEN_BELT_W - OUTER_LAWN_GAP - ROAD_W / 2
   const westCx = yard.minX - SIDEWALK_W - GREEN_BELT_W - OUTER_LAWN_GAP - ROAD_W / 2
   const eastCx = yard.maxX + SIDEWALK_W + GREEN_BELT_W + OUTER_LAWN_GAP + ROAD_W / 2
-  const outerGap = SEC_SPACING * 2.5
-  const ewZs = [southCz, northCz, southCz + outerGap, northCz - outerGap]
-  const nsXs = [westCx, eastCx, westCx - outerGap, eastCx + outerGap]
+  const ewZs = [southCz, northCz, southCz + OUTER_GAP + SOUTH_OUTER_EXTRA, northCz - OUTER_GAP]
+  const nsXs = [westCx, eastCx, westCx - OUTER_GAP, eastCx + OUTER_GAP]
   const out: Pt[] = []
   for (const z of ewZs) {
     for (const x of nsXs) out.push([x, z])
@@ -852,7 +855,7 @@ function buildRoadNetwork(southCz: number, yard: Rect): RoadDef[] {
   const northCz = yard.minZ - SIDEWALK_W - GREEN_BELT_W - OUTER_LAWN_GAP - ROAD_W / 2
   const westCx = yard.minX - SIDEWALK_W - GREEN_BELT_W - OUTER_LAWN_GAP - ROAD_W / 2
   const eastCx = yard.maxX + SIDEWALK_W + GREEN_BELT_W + OUTER_LAWN_GAP + ROAD_W / 2
-  const outerGap = SEC_SPACING * 2.5
+  const southOuterZ = southCz + OUTER_GAP + SOUTH_OUTER_EXTRA
 
   return [
     // 内圈四边（直线）
@@ -861,10 +864,10 @@ function buildRoadNetwork(southCz: number, yard: Rect): RoadDef[] {
     { controls: nsBoulevard(westCx), width: ROAD_W, divisions: 60, centerLine: true },
     { controls: nsBoulevard(eastCx), width: ROAD_W, divisions: 60, centerLine: true },
     // 外圈四边（直线）
-    { controls: ewBoulevard(southCz + outerGap), width: ROAD_W, divisions: 56, centerLine: true },
-    { controls: ewBoulevard(northCz - outerGap), width: ROAD_W, divisions: 56, centerLine: true },
-    { controls: nsBoulevard(westCx - outerGap), width: ROAD_W, divisions: 52, centerLine: true },
-    { controls: nsBoulevard(eastCx + outerGap), width: ROAD_W, divisions: 52, centerLine: true },
+    { controls: ewBoulevard(southOuterZ), width: ROAD_W, divisions: 56, centerLine: true },
+    { controls: ewBoulevard(northCz - OUTER_GAP), width: ROAD_W, divisions: 56, centerLine: true },
+    { controls: nsBoulevard(westCx - OUTER_GAP), width: ROAD_W, divisions: 52, centerLine: true },
+    { controls: nsBoulevard(eastCx + OUTER_GAP), width: ROAD_W, divisions: 52, centerLine: true },
   ]
 }
 
