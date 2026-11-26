@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, watch } from 'vue'
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BuildingStatsPanel from './components/BuildingStatsPanel.vue'
 import FloorStatsPanel from './components/FloorStatsPanel.vue'
@@ -8,6 +8,7 @@ import ChannelPanel from './components/ChannelPanel.vue'
 import DevicePanel from './components/DevicePanel.vue'
 import DictionaryPanel from './components/DictionaryPanel.vue'
 import DataTypePanel from './components/DataTypePanel.vue'
+import BuildingMappingPanel from './components/BuildingMappingPanel.vue'
 import HealthTemplatePanel from './components/HealthTemplatePanel.vue'
 import CameraPanel from './components/CameraPanel.vue'
 
@@ -17,19 +18,20 @@ defineOptions({ name: 'ConfigurationPage' })
 
 // 侧栏分组：基础配置 / 能耗配置（2026-11-11 用户参考样式；2026-11-17 组名「能耗分析」→「能耗配置」）
 const basicBoards = [
-  { id: 'device-types', label: '设备类型' },
-  { id: 'switchings', label: '配电房' },
   { id: 'buildings', label: '楼栋' },
   { id: 'channels', label: '通道' },
   { id: 'devices', label: '设备' },
   { id: 'cabinets', label: '箱柜' },
-  { id: 'health-templates', label: '健康度模板' },
+  { id: 'switchings', label: '配电房' },
+  { id: 'device-types', label: '设备类型' },
   { id: 'cameras', label: '监控配置' },
+  { id: 'data-types', label: '电能参数' },
+  { id: 'building-mappings', label: '楼栋映射' },
+  { id: 'health-templates', label: '健康度模板' },
 ] as const
 const statBoards = [
   { id: 'building-stats', label: '楼栋能耗统计' },
   { id: 'building-floor-stats', label: '楼层能耗统计' },
-  { id: 'data-types', label: '数据类型' },
 ] as const
 const boardGroups = [
   { label: '基础配置', items: basicBoards },
@@ -50,6 +52,7 @@ const boardHints: Record<BoardId, string> = {
   'building-stats': '维护参与楼栋/全院能耗汇总的设备与系数，填写设备 ID 新增后立即计入统计。',
   'building-floor-stats': '按楼栋和楼层维护测点组与系数，变更会在次日重新计算楼层日能耗。',
   'data-types': '维护电能参数曲线的数据类型字典，新增即时可用于测点详情曲线。',
+  'building-mappings': '维护管理编号的楼栋代码映射，告警位置按此解析楼栋，改动即时生效。',
 }
 
 // 侧栏简约线性图标（16×16，stroke 跟随文字颜色）；每项为一组 path 的 d 数据
@@ -98,7 +101,13 @@ const boardIcons: Record<BoardId, string[]> = {
     'M4.2 14.2h3.2',
   ],
   // 楼栋能耗统计：柱状图
-  'building-stats': ['M2.2 13.8V8', 'M6.1 13.8V4.8', 'M9.9 13.8V6.6', 'M13.8 13.8V2.4', 'M1.4 13.8h13.2'],
+  'building-stats': [
+    'M2.2 13.8V8',
+    'M6.1 13.8V4.8',
+    'M9.9 13.8V6.6',
+    'M13.8 13.8V2.4',
+    'M1.4 13.8h13.2',
+  ],
   // 楼层能耗统计：层叠
   'building-floor-stats': [
     'M8 1.6 14.4 5.2 8 8.8 1.6 5.2z',
@@ -107,20 +116,24 @@ const boardIcons: Record<BoardId, string[]> = {
   ],
   // 数据类型：波形线（曲线字典）
   'data-types': ['M1.6 8.2h2.3l1.5-3.9 2.2 7.8 1.7-5.5 1 1.6h4.1'],
+  // 楼栋映射：定位针（代码定位楼栋）
+  'building-mappings': [
+    'M14 6.7c0 4.7-6 8.7-6 8.7s-6-4-6-8.7a6 6 0 0 1 12 0z',
+    'M10 6.7a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',
+  ],
 }
 
 const route = useRoute()
 const router = useRouter()
-const board = computed(() => boards.find((item) => item.id === route.query.board)?.id ?? 'device-types')
+const board = computed(
+  () => boards.find((item) => item.id === route.query.board)?.id ?? 'device-types',
+)
 function selectBoard(id: string) {
   void router.replace({ path: '/configuration', query: { board: id } })
 }
 
-// 面板首次选中才挂载（同 NTabPane 惰性渲染），此后 v-show 保留组件状态
-const visited = reactive(new Set<string>([board.value]))
-watch(board, (id) => {
-  visited.add(id)
-})
+// 每次切换板块都重新挂载面板（2026-11-26 用户拍板，偏离福永的 v-show 保活版）：
+// 数据随切换重拉保新鲜；代价是面板内弹窗草稿不跨切换保留（健康度模板树有路由守卫+本机草稿兜底）
 </script>
 
 <template>
@@ -145,7 +158,7 @@ watch(board, (id) => {
     </aside>
     <section class="config-content">
       <div v-for="item in boards" v-show="board === item.id" :key="item.id" class="config-pane">
-        <template v-if="visited.has(item.id)">
+        <template v-if="board === item.id">
           <div class="config-breadcrumb">
             <span>配置中心</span>
             <span class="config-breadcrumb__sep">/</span>
@@ -156,15 +169,22 @@ watch(board, (id) => {
           <div class="config-divider" />
           <ChannelPanel v-if="item.id === 'channels'" />
           <DevicePanel v-else-if="item.id === 'devices'" />
-          <CabinetPanel v-else-if="item.id === 'cabinets'" :create-on-mount="route.query.create === '1'" />
+          <CabinetPanel
+            v-else-if="item.id === 'cabinets'"
+            :create-on-mount="route.query.create === '1'"
+          />
           <BuildingStatsPanel v-else-if="item.id === 'building-stats'" />
           <FloorStatsPanel v-else-if="item.id === 'building-floor-stats'" />
           <DataTypePanel v-else-if="item.id === 'data-types'" />
+          <BuildingMappingPanel v-else-if="item.id === 'building-mappings'" />
           <HealthTemplatePanel v-else-if="item.id === 'health-templates'" />
           <CameraPanel v-else-if="item.id === 'cameras'" />
           <DictionaryPanel
-            v-else-if="item.id === 'device-types' || item.id === 'switchings' || item.id === 'buildings'"
-            :board="item.id" />
+            v-else-if="
+              item.id === 'device-types' || item.id === 'switchings' || item.id === 'buildings'
+            "
+            :board="item.id"
+          />
         </template>
       </div>
     </section>
@@ -182,8 +202,17 @@ watch(board, (id) => {
   gap: 20px;
   --config-nav-width: 188px;
 }
-.config-title { margin: 0 0 10px; font-size: 30px; line-height: 1.2; }
-.config-hint { margin: 0 0 14px; color: var(--muted); font-size: 15px; line-height: 1.6; }
+.config-title {
+  margin: 0 0 10px;
+  font-size: 30px;
+  line-height: 1.2;
+}
+.config-hint {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
 /* 表单内裸字段提示弱化为辅助文案（宝安补的福永遗漏：福永仅 HealthTemplatePanel 的
  * .dlg-hint 有样式，ChannelPanel/CabinetPanel 等表单提示是裸 <p>，长成正文）。
  * 规格照抄福永 .dlg-hint；只命中 NForm 直接子级的 p——删除确认正文都在 NForm 外，不受影响。 */
@@ -201,7 +230,9 @@ watch(board, (id) => {
   font-size: 14px;
   color: var(--muted);
 }
-.config-breadcrumb__sep { color: var(--border-strong); }
+.config-breadcrumb__sep {
+  color: var(--border-strong);
+}
 /* 标题组下的渐变线：圆头（左）→ 渐隐尖尾（右），占整行 61.8%；
  * flex:none 钉住高度——pane 是纵向 flex，内容超高时默认 flex-shrink:1 会把这条空元素线压成 0 高（2026-11-17 实测修复） */
 .config-divider {
@@ -219,14 +250,39 @@ watch(board, (id) => {
     rgba(82, 149, 232, 0) 100%
   );
 }
-.config-notice { margin-bottom: 12px; }
-.config-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 16px; }
-.config-toolbar__filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
-.config-modal { width: min(660px, calc(100vw - 32px)); }
+.config-notice {
+  margin-bottom: 12px;
+}
+.config-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+.config-toolbar__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.config-modal {
+  width: min(660px, calc(100vw - 32px));
+}
 /* 健康度模板整树编辑器等宽弹窗变体 */
-.config-modal--wide { width: min(1080px, calc(100vw - 32px)); }
-.config-modal .n-alert { margin-bottom: 14px; }
-.config-content { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.config-modal--wide {
+  width: min(1080px, calc(100vw - 32px));
+}
+.config-modal .n-alert {
+  margin-bottom: 14px;
+}
+.config-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
 .config-pane {
   flex: 1 1 auto;
   min-height: 0;
@@ -236,7 +292,9 @@ watch(board, (id) => {
   /* 内容超高的兜底滚动仍保留，但不显示侧边大滚动条（滚轮/触摸板仍可滚） */
   scrollbar-width: none;
 }
-.config-pane::-webkit-scrollbar { display: none; }
+.config-pane::-webkit-scrollbar {
+  display: none;
+}
 /* 面板根节点（breadcrumb/h1/p/divider 之外的 div）与卡片纵向撑满，使各板块卡片底边与侧栏底边平齐 */
 .config-pane > div:not(.config-divider):not(.config-breadcrumb) {
   flex: 1 0 auto;
@@ -255,9 +313,18 @@ watch(board, (id) => {
   border-radius: 10px;
   background: var(--primary-100);
 }
-.config-nav__group { display: flex; flex-direction: column; }
-.config-nav__group + .config-nav__group { margin-top: 10px; }
-.config-nav__group-label { padding: 6px 8px; font-size: 13px; color: var(--muted); }
+.config-nav__group {
+  display: flex;
+  flex-direction: column;
+}
+.config-nav__group + .config-nav__group {
+  margin-top: 10px;
+}
+.config-nav__group-label {
+  padding: 6px 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
 .config-nav__item {
   position: relative;
   display: flex;
@@ -274,7 +341,9 @@ watch(board, (id) => {
   color: var(--title);
   text-align: left;
 }
-.config-nav__item:hover { background: rgba(255, 255, 255, 0.55); }
+.config-nav__item:hover {
+  background: rgba(255, 255, 255, 0.55);
+}
 .config-nav__item--active {
   background: var(--panel-solid);
   color: var(--primary-700);

@@ -80,12 +80,48 @@ export function deleteDataType(id: number): Promise<void> {
   return deleteConfig(`/data-types/${id}/delete`)
 }
 
+/** §5.37 告警楼栋映射行（管理编号 BZ-{楼栋代码}-xF 的代码→楼栋事实源，Event 告警位置解析只读消费） */
+export interface AlarmBuildingMappingConfig {
+  id: number
+  /** 楼栋代码（唯一，大写字母开头的大写字母数字，≤16 字符） */
+  buildingCode: string
+  /** 楼栋 ID（bz_hospital_building.id） */
+  buildingId: number
+  /** 楼栋名称（联查回显；楼栋已删时为 null） */
+  buildingName: string | null
+}
+
+export const getAlarmBuildingMappings = () =>
+  configGet<AlarmBuildingMappingConfig[]>('/alarm-building-mappings')
+
+/** §5.38 新增告警楼栋映射（代码唯一；新增后相关编号的告警位置解析即时生效） */
+export function addAlarmBuildingMapping(body: {
+  buildingCode: string
+  buildingId: number
+}): Promise<AlarmBuildingMappingConfig> {
+  return configPost<AlarmBuildingMappingConfig>('/alarm-building-mappings', body)
+}
+
+/** §5.39 修改告警楼栋映射（两字段必填全量提交；新代码被管理编号占用时后端拒绝改码） */
+export function updateAlarmBuildingMapping(
+  id: number,
+  body: { buildingCode: string; buildingId: number },
+): Promise<AlarmBuildingMappingConfig> {
+  return configPost<AlarmBuildingMappingConfig>(`/alarm-building-mappings/${id}`, body)
+}
+
+/** §5.40 删除告警楼栋映射（代码被管理编号占用时后端拒绝删除） */
+export function deleteAlarmBuildingMapping(id: number): Promise<void> {
+  return deleteConfig(`/alarm-building-mappings/${id}/delete`)
+}
+
 /** 通用删除：building-stats 等接口契约要求 body 携带定位字段（如 buildingId），可选传入 */
 export async function deleteConfig(path: string, body?: unknown) {
-  // 宝中契约（2026-11-25 对齐 BZ 文档）：字典删除成功返回 data:null ——
-  // 设备类型 §5.4 / 配电房 §5.8 / 数据类型 §5.36；其余删除要求显式确认 true。
+  // 宝中契约（2026-11-25 对齐 BZ 文档；2026-11-26 实测补充）：字典删除成功返回 data:null ——
+  // 设备类型 §5.4 / 配电房 §5.8 / 数据类型 §5.36 / 告警楼栋映射 §5.40（契约标 Boolean true，
+  // 实测 data:null）；其余删除要求显式确认 true。
   const result = await configPost<boolean | null>(path, body)
-  if (result !== true && !(result === null && /^\/(device-types|switchings|data-types)\//.test(path))) {
+  if (result !== true && !(result === null && /^\/(device-types|switchings|data-types|alarm-building-mappings)\//.test(path))) {
     throw new Error('后端未确认删除成功')
   }
 }

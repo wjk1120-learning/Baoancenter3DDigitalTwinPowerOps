@@ -18,10 +18,10 @@ export function validateConfiguration(path: string, value: unknown, write = fals
     return r[key] as unknown[]
   }
   if (write && path.endsWith('/delete') && !path.startsWith('/channels/')) {
-    // 宝中契约（BZ-Hospital-API v5.4.2，2026-11-25 对齐）：字典删除成功返回 data:null ——
-    // 设备类型 §5.4 / 配电房 §5.8 / 数据类型 §5.36；其余删除（箱柜 §5.18 / 楼栋 §5.23 /
-    // 统计映射 §5.27 / 楼层统计 §5.32）契约标 Boolean true。
-    if (value !== true && !(value === null && /^\/(device-types|switchings|data-types)\//.test(path))) fail('删除确认')
+    // 宝中契约（2026-11-25 对齐 BZ 文档；2026-11-26 实测补充）：字典删除成功返回 data:null ——
+    // 设备类型 §5.4 / 配电房 §5.8 / 数据类型 §5.36 / 告警楼栋映射 §5.40（契约标 Boolean true，
+    // 实测 data:null）；其余删除（箱柜 §5.18 / 楼栋 §5.23 / 统计映射 §5.27 / 楼层统计 §5.32）标 true。
+    if (value !== true && !(value === null && /^\/(device-types|switchings|data-types|alarm-building-mappings)\//.test(path))) fail('删除确认')
     return
   }
   const check = (value: unknown) => {
@@ -64,6 +64,12 @@ export function validateConfiguration(path: string, value: unknown, write = fals
       string(row, 'typeCode'); string(row, 'typeName')
       number(row, 'dataId', 1)
       if (row.remark !== null) string(row, 'remark')
+    } else if (board === 'alarm-building-mappings') {
+      // §5.37-5.40 告警楼栋映射：楼栋已删时 buildingName 联查回显为 null
+      number(row, 'id')
+      string(row, 'buildingCode')
+      number(row, 'buildingId')
+      if (row.buildingName !== null) string(row, 'buildingName')
     } else {
       number(row, 'id')
       string(row, board === 'device-types' ? 'name' : board === 'switchings' ? 'switchingName' : board === 'buildings' ? 'buildingName' : 'superName')
@@ -84,7 +90,7 @@ export function validateConfiguration(path: string, value: unknown, write = fals
       const parts = path.split('/')
       const expected = Number(parts[2])
       const key = board === 'channels' ? 'channelId' : board === 'devices' ? 'deviceId' : 'id'
-      if (expected > 0 && ['channels', 'devices', 'cabinets', 'device-types', 'switchings', 'buildings', 'data-types'].includes(board!) && row[key] !== expected) fail('返回 ID 与请求不一致')
+      if (expected > 0 && ['channels', 'devices', 'cabinets', 'device-types', 'switchings', 'buildings', 'data-types', 'alarm-building-mappings'].includes(board!) && row[key] !== expected) fail('返回 ID 与请求不一致')
       if (board === 'building-stats' && parts[2] === 'devices' && parts[3] && row.deviceId !== Number(parts[3])) fail('deviceId')
       if (board === 'building-floor-stats' && parts[2] && (row.buildingId !== Number(parts[2]) || row.floor !== decodeURIComponent(parts[3]!))) fail('楼栋/楼层')
     }

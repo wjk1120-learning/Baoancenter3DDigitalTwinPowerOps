@@ -119,6 +119,8 @@ async function discardDraft() {
  * 暂存本机草稿。两者都照常继续导航，永不拦人；只有「取消」留在本页。
  * 暂存后基线重置（dirty=false）→ 再切走不重复弹窗，继续改动才重新算未保存修改。 */
 const confirmOpen = ref(false)
+/** 守卫弹窗当前因壳表单（非模板树）弹出：按钮切「放弃并继续」，不走保存/暂存 */
+const confirmShell = ref(false)
 let pendingAction: (() => void | Promise<void>) | null = null
 let resolveGuard: ((ok: boolean) => void) | null = null
 
@@ -133,6 +135,7 @@ function guard(action: () => void) {
 
 /** 打开守卫弹窗并挂起导航（路由守卫 await 此 Promise）；resolve(true)=放行，false=留在本页 */
 function openGuard(): Promise<boolean> {
+  confirmShell.value = shellDirty.value && !dirty.value
   confirmOpen.value = true
   return new Promise((resolve) => {
     resolveGuard = resolve
@@ -164,13 +167,16 @@ function stashAndContinue() {
   globalMessage()?.success('已暂存为本机草稿')
 }
 
-/** 弹窗「保存并继续」：完整先提交后端（拒收转暂存），不完整直接暂存；均放行导航 */
+/** 弹窗「保存并继续」：完整先提交后端（拒收转暂存），不完整直接暂存；均放行导航。
+ * 壳表单模式无提交/暂存目标（尚未成模板），仅确认放弃后放行 */
 async function confirmContinue() {
-  if (!treeError.value) {
-    const saved = await saveTemplate()
-    if (!saved) stashAndContinue()
-  } else {
-    stashAndContinue()
+  if (!confirmShell.value) {
+    if (!treeError.value) {
+      const saved = await saveTemplate()
+      if (!saved) stashAndContinue()
+    } else {
+      stashAndContinue()
+    }
   }
   confirmOpen.value = false
   resolveGuard?.(true)
@@ -196,14 +202,16 @@ function selectTemplate(id: number) {
 /* 宝安适配（2026-11-24 用户拍板，偏离福永原版）：板块内守卫只覆盖切模板页签/新增/删除/刷新，
  * 离开本板块（顶栏切页 / 左栏切板块）时未保存修改会静默丢失——两个路由守卫兜底，同一弹窗。
  * 2026-11-25 二次改版「暂存放行」：不再用原生 confirm、不再拦截——「保存并继续」按上方
- * 语义保存/暂存后放行；取消才留在本板块。 */
-onBeforeRouteLeave(() => (dirty.value ? openGuard() : true))
+ * 语义保存/暂存后放行；取消才留在本板块。
+ * 2026-11-26 板块改每次切换重挂载，壳表单纳入守卫：壳无提交/暂存目标，只能放弃或留下，
+ * 弹窗按钮切「放弃并继续」（guard 内 openAdd 等仍先看树 dirty，互不影响）。 */
+onBeforeRouteLeave(() => (dirty.value || shellDirty.value ? openGuard() : true))
 
 // 缺口补全：左栏切板块是同路由仅 query 变化（leave 守卫不触发），但 v-if 链会立刻
 // 卸载本面板丢弃修改——用 update 守卫补位；留在本板块（query 回 health-templates）不拦
 onBeforeRouteUpdate((to) => {
   if (to.query.board === 'health-templates') return true
-  return dirty.value ? openGuard() : true
+  return dirty.value || shellDirty.value ? openGuard() : true
 })
 
 async function retryList() {
@@ -233,6 +241,9 @@ const shellOpen = ref(false)
 const shellCode = ref('')
 const shellTypeName = ref('')
 const shellLife = ref<number | null>(25)
+
+/** 壳表单打开中即视为有未保存内容（打开前置守卫保证此时树必为干净态，二者不会同时成立） */
+const shellDirty = computed(() => shellOpen.value)
 
 function openAdd() {
   guard(() => {
@@ -629,18 +640,21 @@ onUnmounted(() => {
       <p>评估历史靠明细快照自包含，不受影响。</p>
     </ConfigDialog>
 
-    <!-- 未保存修改守卫（2026-11-25 改版「暂存放行」）：切页签/新增/删除/刷新/切板块/离开页面共用。
-      「保存并继续」= 完整先提交后端（拒收转暂存）/ 不完整暂存本机草稿，均放行；取消=留在本页 -->
+    <!-- 未保存修改守卫（2026-11-25 改版「暂存放行」；2026-11-26 增壳表单模式）：
+      切页签/新增/删除/刷新/切板块/离开页面共用。模板树未保存 →「保存并继续」= 完整先提交
+      后端（拒收转暂存）/ 不完整暂存本机草稿，均放行；壳表单打开 →「放弃并继续」= 确认放弃
+      后放行（壳尚未成模板，无处提交/暂存）；取消一律留在本页 -->
     <ConfigDialog
       :show="confirmOpen"
       :saving="saving"
       :error="''"
-      title="有未保存的修改"
-      action="保存并继续"
+      :title="confirmShell ? '新增模板尚未保存' : '有未保存的修改'"
+      :action="confirmShell ? '放弃并继续' : '保存并继续'"
       @close="cancelGuard"
       @submit="confirmContinue"
     >
-      <p v-if="treeError">
+      <p v-if="confirmShell">新增模板的第一步尚未保存，切换后表单内容将丢失，回到本板块需重新填写。</p>
+      <p v-else-if="treeError">
         当前模板有未保存的修改，点击「保存并继续」将自动暂存当前改动，重新打开本板块时自动恢复，正式保存模板后清除。
       </p>
       <p v-else>当前模板有未保存的修改，点击「保存并继续」将先保存到后端再继续；若后端拒收，同样自动暂存本机草稿后放行。</p>

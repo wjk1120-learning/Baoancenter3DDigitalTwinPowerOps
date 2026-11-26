@@ -8,12 +8,14 @@ export const coefficientOptions = [
   { label: '扣减', value: -1 },
 ]
 
-export function useEnergyChoices() {
+export function useEnergyChoices(options: { immediate?: boolean } = {}) {
+  // immediate=false：不在挂载时拉楼栋字典（下拉只在弹窗里用的面板自行按需 reload）
+  const { immediate = true } = options
   const buildings = useConfigList(getBuildings)
   const buildingOptions = computed(() =>
     buildings.rows.value.map((row) => ({ label: row.buildingName, value: row.id })),
   )
 
-  onMounted(buildings.reload)
+  if (immediate) onMounted(buildings.reload)
   return { buildings, buildingOptions }
 }
