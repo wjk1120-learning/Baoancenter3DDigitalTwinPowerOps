@@ -5,6 +5,7 @@ import { eventLevelLabel, normalizeEventLevel } from '../api/event/mappers'
 import type { AlertEventLevel, AlertItem } from '../api/hospital/types'
 import { eventPushSocket } from '../ws/eventPushSocket'
 import AlertDetailDialog from '../components/AlertDetailDialog.vue'
+import EmptyHint from '../components/EmptyHint.vue'
 
 /**
  * 医院总览 · 今日告警面板（福永 AlertPanel 同构，宝中重写）：
@@ -148,7 +149,9 @@ function onDialogHandled() {
         @click="loadError && loadAlerts()"
         @keydown.enter="loadError && loadAlerts()"
       >
-        {{ loading ? '加载中…' : loadError ? '加载失败，点击重试' : '暂无今日告警' }}
+        <template v-if="loading">加载中…</template>
+        <template v-else-if="loadError">加载失败，点击重试</template>
+        <EmptyHint v-else icon="check" text="暂无今日告警" />
       </div>
     </div>
 
@@ -336,6 +339,11 @@ function onDialogHandled() {
 }
 
 .a-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 140px;
   color: var(--muted);
   font-size: 13px;
   padding: 8px;

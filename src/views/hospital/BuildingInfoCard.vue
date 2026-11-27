@@ -10,6 +10,7 @@
  */
 import { ref, watch, computed, onUnmounted } from 'vue'
 import BaseChart from '../../panels/BaseChart.vue'
+import EmptyHint from '../../components/EmptyHint.vue'
 import type { EChartsCoreOption } from 'echarts/core'
 import { floorNodeName } from '../../three/campus/buildings'
 import {
@@ -163,6 +164,15 @@ const energyChart = computed<EChartsCoreOption>(() => ({
   ],
 }))
 
+/** 全 0 也按空态展示：7 天 0 告警的贴底平线无信息量且视觉上像坏图，改为「近7日无告警」（楼上指标已有 0 条语义） */
+const alarmChartEmpty = computed(
+  () => !alarmTrend.value.length || alarmTrend.value.every((r) => !r.alarmCount),
+)
+/** 同上：全 0 能耗平线贴底且 y 轴自动缩放成 0~1，观感像坏图，按「暂无能耗数据」展示 */
+const energyChartEmpty = computed(
+  () => !energyTrend.value.length || energyTrend.value.every((r) => !r.energyKwh),
+)
+
 const alarmChart = computed<EChartsCoreOption>(() => ({
   tooltip: {
     trigger: 'axis',
@@ -240,14 +250,20 @@ const fmt = (v: number | null) => (v == null ? '—' : v.toLocaleString('zh-CN')
 
     <div class="bic-chart">
       <span class="bic-chart-title">近7日能耗趋势</span>
-      <BaseChart v-if="energyTrend.length" :option="energyChart" class="bic-base" />
-      <div v-else class="bic-empty">{{ loading ? '加载中…' : '—' }}</div>
+      <BaseChart v-if="!energyChartEmpty" :option="energyChart" class="bic-base" />
+      <div v-else class="bic-empty">
+        <span v-if="loading">加载中…</span>
+        <EmptyHint v-else icon="chart" text="暂无能耗数据" />
+      </div>
     </div>
 
     <div class="bic-chart">
       <span class="bic-chart-title">近7日每日告警</span>
-      <BaseChart v-if="alarmTrend.length" :option="alarmChart" class="bic-base" />
-      <div v-else class="bic-empty">{{ loading ? '加载中…' : '—' }}</div>
+      <BaseChart v-if="!alarmChartEmpty" :option="alarmChart" class="bic-base" />
+      <div v-else class="bic-empty">
+        <span v-if="loading">加载中…</span>
+        <EmptyHint v-else icon="check" text="近7日无告警" />
+      </div>
     </div>
   </div>
 </template>
