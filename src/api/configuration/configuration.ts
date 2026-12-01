@@ -46,8 +46,13 @@ export async function configGet<T>(path: string, params?: Record<string, unknown
   return result
 }
 
-export async function configPost<T>(path: string, body?: unknown): Promise<T> {
-  const result = await bzPost<T>(prefix + path, body, options)
+/** 二进制下载（§5.21 导入模板）：blob 响应非 BaseResult 信封原样透传；失败时后端返回 JSON 信封，由调用方按 blob.type 区分 */
+export async function configGetBlob(path: string): Promise<Blob> {
+  return bzGet<Blob>(prefix + path, undefined, { ...options, responseType: 'blob' })
+}
+
+export async function configPost<T>(path: string, body?: unknown, config?: RequestConfig): Promise<T> {
+  const result = await bzPost<T>(prefix + path, body, config ? { ...options, ...config } : options)
   validateConfiguration(path, result, true)
   return result
 }

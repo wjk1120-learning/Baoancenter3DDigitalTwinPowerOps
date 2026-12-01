@@ -10,6 +10,7 @@ import {
 } from '../../../api/configuration/inventory'
 import ConfigActionButton from './ConfigActionButton.vue'
 import ConfigFilterButtons from './ConfigFilterButtons.vue'
+import ConfigSearchInput from './ConfigSearchInput.vue'
 import ConfigTable from './ConfigTable.vue'
 import ConfigDialog from './ConfigDialog.vue'
 import {
@@ -21,11 +22,21 @@ import {
 
 const filters: { label: string; value: DeviceFilter }[] = [
   { label: '全部设备', value: '' },
+  // §5.13 block-up=true 固定仅返回停用设备（enabled=0）
+  { label: '停用设备', value: 'blocked-up' },
   { label: '未绑定箱柜', value: 'unbound' },
   { label: '未配置管理编号', value: 'no-location' },
 ]
 const filter = ref<DeviceFilter>('')
-const { rows, loading, error: listError, reload } = useConfigList(() => getDevices(filter.value))
+/** §5.13 keyword 设备名称模糊检索：与 chips 筛选 AND 叠加（后端语义），各自独立触发重拉 */
+const searchKeyword = ref('')
+const { rows, loading, error: listError, reload } = useConfigList(() => getDevices(filter.value, searchKeyword.value))
+
+function onSearch(keyword: string) {
+  searchKeyword.value = keyword
+  reload()
+}
+
 const { saving, error, warnings, writable, submit } = useConfigMutation(reload)
 const selected = ref<DeviceConfig | null>(null)
 const enabledDraft = ref<number | null>(null)
@@ -246,6 +257,11 @@ watch(filter, reload, { immediate: true })
           @change="filter = $event"
         />
       </div>
+      <ConfigSearchInput
+        class="config-toolbar__search"
+        placeholder="按设备名称搜索"
+        @search="onSearch"
+      />
     </div>
     <NAlert v-if="warnings.length" class="config-notice" type="warning">
       <div v-for="warning in warnings" :key="warning">{{ warning }}</div>
@@ -357,6 +373,11 @@ watch(filter, reload, { immediate: true })
 </template>
 
 <style scoped>
+/* 工具栏：筛选 chips 居左，名称搜索框靠右 */
+.config-toolbar__search {
+  margin-left: auto;
+}
+
 /* 管理编号行式编辑（2026-11-19）：琥珀提示在标签下，行列表最多露三行带滚动条，左下角＋加行 */
 .locations-field {
   display: flex;

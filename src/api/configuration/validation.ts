@@ -24,6 +24,19 @@ export function validateConfiguration(path: string, value: unknown, write = fals
     if (value !== true && !(value === null && /^\/(device-types|switchings|data-types|alarm-building-mappings)\//.test(path))) fail('删除确认')
     return
   }
+  if (write && path === '/cabinets/import') {
+    // §5.20 批量导入结果：恒 code=1，按 importedCount 判断是否入库、failures 渲染行级错误清单。
+    // 非箱柜行结构（board 虽为 cabinets，但字段是统计+错误清单），单列校验避免误走箱柜行规则。
+    const data = object(value)
+    number(data, 'totalRows', 0)
+    number(data, 'importedCount', 0)
+    array(data, 'failures').forEach((v) => {
+      const failure = object(v)
+      number(failure, 'row', 1)
+      string(failure, 'message')
+    })
+    return
+  }
   const check = (value: unknown) => {
     const row = object(value)
     const board = path.split('/')[1]

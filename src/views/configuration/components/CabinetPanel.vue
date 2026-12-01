@@ -1,33 +1,41 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { NAlert, NButton, NForm, NFormItem, NInput, NSelect, NSpace } from 'naive-ui'
 import { deleteConfig, getBuildings, getDeviceTypes, getSwitchings } from '../../../api/configuration/configuration'
 import { changeCabinet, getCabinets, type CabinetConfig, type CabinetFields } from '../../../api/configuration/inventory'
 import HealthAssessDialog from './HealthAssessDialog.vue'
+import CabinetImportDialog from './CabinetImportDialog.vue'
 import ConfigActionButton from './ConfigActionButton.vue'
 import ConfigFilterButtons from './ConfigFilterButtons.vue'
+import ConfigSearchInput from './ConfigSearchInput.vue'
 import ConfigTable from './ConfigTable.vue'
 import ConfigDialog from './ConfigDialog.vue'
 import { configError, invalidateCabinetData, useConfigList, useConfigMutation } from '../composables/useConfiguration'
 
 const props = defineProps<{ createOnMount?: boolean }>()
-const { rows, loading, error: listError, reload } = useConfigList(getCabinets)
+/** §5.15 筛选（2026-11-30 新契约）：keyword 名称模糊检索 + deviceTypeId 柜型，服务端 AND 叠加，切档即重拉 */
+const searchKeyword = ref('')
+const typeFilter = ref<number | null>(null)
+const { rows, loading, error: listError, reload } = useConfigList(() =>
+  getCabinets(searchKeyword.value, typeFilter.value),
+)
 const { saving, error, warnings, writable, submit } = useConfigMutation(async () => {
   invalidateCabinetData()
   await reload()
 })
 
-/* ---------- 筛选（渐变线下 tab 行；§5.15 无筛选参数，客户端过滤）
- * 楼栋筛选已删（2026-11-17 用户口径：后端没有该筛选能力）；只保留柜型筛选。 ---------- */
-const typeFilter = ref<number | null>(null)
+function onSearch(keyword: string) {
+  searchKeyword.value = keyword
+  reload()
+}
+
+/* ---------- 柜型筛选选项（渐变线下 tab 行；楼栋筛选无后端能力，2026-11-17 用户口径已删） ---------- */
 const filterTypes = ref<Option[]>([])
 const typeFilterOptions = computed(() => [
   { label: '全部柜型', value: null as number | null },
   ...filterTypes.value,
 ])
-const filteredRows = computed(() =>
-  rows.value.filter((row) => typeFilter.value == null || row.deviceTypeId === typeFilter.value),
-)
+watch(typeFilter, reload)
 
 async function loadFilterChoices() {
   try {
@@ -47,6 +55,13 @@ function openAssess(row: CabinetConfig) {
 }
 function onAssessSubmitted() {
   // 评估回写箱柜 health：重拉本表刷新健康度列，并清设备目录缓存（§1.4）
+  invalidateCabinetData()
+  void reload()
+}
+
+/* ---------- 批量导入（§5.20/§5.21，2026-11-30 新增）：Excel 上传整批入库后重拉 ---------- */
+const importShow = ref(false)
+function onImported() {
   invalidateCabinetData()
   void reload()
 }
@@ -166,6 +181,11 @@ onMounted(() => {
           @change="typeFilter = $event"
         />
       </div>
+      <ConfigSearchInput
+        class="config-toolbar__search"
+        placeholder="按箱柜名称搜索"
+        @search="onSearch"
+      />
     </div>
     <NAlert v-if="warnings.length" class="config-notice" type="warning">
       <div v-for="warning in warnings" :key="warning">{{ warning }}</div>
@@ -173,11 +193,12 @@ onMounted(() => {
     <ConfigTable
       title="箱柜列表"
       :headers="['ID', '箱柜名称', '设备编号', '楼栋', '类型', '配电房', '投运日期', '开关', '健康度']"
-      :rows="filteredRows" :row-key="(row) => row.id"
+      :rows="rows" :row-key="(row) => row.id"
       :cells="(row) => [row.id, row.superName, row.deviceNumber ?? '—', row.buildingName, row.deviceTypeName, row.switchingName, row.commissionDate, row.status === 1 ? '有' : '无', row.health]"
       :loading="loading" :error="listError" :actions="writable" @reload="reload">
       <template #toolbar>
         <NButton @click="reload">刷新</NButton>
+        <NButton v-if="writable" @click="importShow = true">批量导入</NButton>
         <NButton v-if="writable" type="primary" @click="open('add')">新增箱柜</NButton>
       </template>
       <template #actions="{ row }">
@@ -220,5 +241,13 @@ onMounted(() => {
       :cabinet="assessRow ? { superId: assessRow.id, name: assessRow.superName } : null"
       @submitted="onAssessSubmitted"
     />
+    <CabinetImportDialog v-model:show="importShow" @imported="onImported" />
   </div>
 </template>
+
+<style scoped>
+/* 工具栏：柜型筛选 chips 居左，名称搜索框靠右 */
+.config-toolbar__search {
+  margin-left: auto;
+}
+</style>
