@@ -126,7 +126,8 @@ const boardIcons: Record<BoardId, string[]> = {
 const route = useRoute()
 const router = useRouter()
 const board = computed(
-  () => boards.find((item) => item.id === route.query.board)?.id ?? 'device-types',
+  // URL 无 board 参数时默认选中侧栏第一位（跟随数组顺序，不硬编码板块 id）
+  () => boards.find((item) => item.id === route.query.board)?.id ?? boards[0].id,
 )
 function selectBoard(id: string) {
   void router.replace({ path: '/configuration', query: { board: id } })

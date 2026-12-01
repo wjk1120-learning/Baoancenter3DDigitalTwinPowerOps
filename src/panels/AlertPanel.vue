@@ -54,9 +54,12 @@ const offHandled = eventPushSocket.onHandled((item) => {
   const hit = alerts.value.find((a) => a.id === item.id)
   if (hit) hit.status = item.status
 })
+/* 连接建立只在「断线重连」场景重拉对齐（注释口径）；首连不重拉——
+ * onMounted 已拉过，首连再拉会双发 §3.1（2026-12-01 实测） */
 const offOpen = eventPushSocket.onOpen(() => {
+  const reconnected = connState.value === 'reconnecting'
   connState.value = 'ok'
-  void loadAlerts()
+  if (reconnected) void loadAlerts()
 })
 const offClose = eventPushSocket.onClose(() => (connState.value = 'reconnecting'))
 const offStale = eventPushSocket.onStale(() => {

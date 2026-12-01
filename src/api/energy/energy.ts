@@ -21,10 +21,19 @@ function conf(): RequestConfig {
 
 /** §2.1 今日能耗（分楼栋；Redis 20 分钟刷新，前端定时轮询；含缓存元信息与完整度）。
  *  全院合计 = buildingStats 各楼栋求和（调用方计算）。前端不缓存（2026-11-25 用户
- *  拍板：数据新鲜度由后端 Redis 兜，前端缓存只会藏请求）。 */
-export async function fetchEnergyToday(): Promise<EnergyTodayStats | null> {
-  const data = await bzGet<EnergyTodayStats | null>('/energy/today', undefined, conf())
-  return data && typeof data.day === 'string' && data.buildingStats ? data : null
+ *  拍板：数据新鲜度由后端 Redis 兜，前端缓存只会藏请求）。
+ *  在途合并（2026-12-01）：医院总览页 3D 楼名标签与楼栋信息卡首进时并发同拉，合并为
+ *  一次请求——请求完成即清引用，不跨时间复用响应，是并发去重不是缓存。 */
+let energyTodayInflight: Promise<EnergyTodayStats | null> | null = null
+export function fetchEnergyToday(): Promise<EnergyTodayStats | null> {
+  if (energyTodayInflight) return energyTodayInflight
+  energyTodayInflight = (async () => {
+    const data = await bzGet<EnergyTodayStats | null>('/energy/today', undefined, conf())
+    return data && typeof data.day === 'string' && data.buildingStats ? data : null
+  })().finally(() => {
+    energyTodayInflight = null
+  })
+  return energyTodayInflight
 }
 
 /** §2.2 昨日能耗（buildingId 不传默认 0 = 全院汇总行；昨日无数据返回空列表） */

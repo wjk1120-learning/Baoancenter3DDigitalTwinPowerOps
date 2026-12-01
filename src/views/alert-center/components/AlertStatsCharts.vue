@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import BaseChart from '../../../panels/BaseChart.vue'
 import type { EChartsOption } from 'echarts'
 import type { AlertEventLevel } from '../../../api/hospital/types'
@@ -41,7 +41,8 @@ async function loadToday() {
   }
 }
 
-onMounted(loadToday)
+/* 首次加载跟随父级刷新令牌（首次 loadList 完成后 statsTick 0→1 触发本 watch）：
+ * 不用 onMounted 自拉——keep-alive 下首次挂载必紧跟首次 loadList，两处都拉会双发 /event/today */
 watch(
   () => props.refreshToken,
   () => void loadToday(),

@@ -4,7 +4,6 @@ import {
   nextTick,
   onActivated,
   onDeactivated,
-  onMounted,
   onUnmounted,
   ref,
   watch,
@@ -247,10 +246,8 @@ async function startSceneLinkages() {
   startLinkages()
 }
 
-onMounted(() => {
-  window.addEventListener('keydown', onKeydown)
-  void startSceneLinkages()
-})
+/* 首次进入的数据链路统一走 onActivated（keep-alive 下首次挂载必紧跟 activated）：
+ * onMounted 不再调 startSceneLinkages，否则 §2.1/§3.11 首进双发（2026-12-01 实测） */
 onActivated(() => {
   window.addEventListener('keydown', onKeydown)
   fullscreen.value = false // keep-alive 复活复位全景态（拍板收口项）
