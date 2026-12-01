@@ -23,6 +23,9 @@ import { initCampusEnvironment } from './environment'
 
 /** 初始视线方向（从南向北看、微俯视）：相机在 +z（园区大门侧），看向 -z 北 */
 const CAMPUS_FORWARD = new THREE.Vector3(0, -0.25, -1).normalize()
+/** 楼栋聚焦缺省视线方向（左前上方 3/4 俯视，2026-12-01 用户）：正对大门立面缺立体感，
+ *  相机移到观察者左侧（西）+ 抬高俯视，同框拍到大门立面 + 侧立面 + 屋顶 */
+const FOCUS_FORWARD = new THREE.Vector3(0.85, -0.7, -0.9).normalize()
 /** 两侧悬浮面板占位（380px 面板 + 24px 边距 + 余量），构图时楼群让开 */
 const SIDE_PANEL_PX = 430
 /** 主光位置 = 太阳方向 × 距离（福永 CAMPUS_KEY_LIGHT_POS 同款派生） */
@@ -636,8 +639,9 @@ export function createCampusScene(container: HTMLElement, cb: CampusSceneOptions
 
   /** 取景机位：距离按 distBox 算（聚焦=单楼、全景=核心楼群，独立地块不推远相机），
    *  目标中心与最小带宽按 targetBox（全景传全部楼栋：行政楼完整入画，带宽不足按
-   *  10% 余量补距离，最东端附属允许被面板遮挡）。dir = 从相机看向目标的方向 */
-  function computeFit(distBox: THREE.Box3, targetBox: THREE.Box3, dir: THREE.Vector3): { pos: THREE.Vector3; tg: THREE.Vector3 } {
+   *  10% 余量补距离，最东端附属允许被面板遮挡）。dir = 从相机看向目标的方向；
+   *  distScale = 聚焦距离系数（斜俯视透视放大时拉远，缺省 1） */
+  function computeFit(distBox: THREE.Box3, targetBox: THREE.Box3, dir: THREE.Vector3, distScale = 1): { pos: THREE.Vector3; tg: THREE.Vector3 } {
     const target = targetBox.getCenter(new THREE.Vector3())
     const size = distBox.getSize(new THREE.Vector3())
     const fovRad = THREE.MathUtils.degToRad(camera.fov)
@@ -651,13 +655,13 @@ export function createCampusScene(container: HTMLElement, cb: CampusSceneOptions
       hDist,
       40,
       (targetBox.getSize(new THREE.Vector3()).x / 2 / Math.tan(hFov / 2)) * 1.1,
-    )
+    ) * distScale
     const pos = target.clone().addScaledVector(dir, -dist)
     return { pos, tg: target }
   }
 
   /** 聚焦楼栋：相机飞近 + 其它楼隐藏（信息卡由页面负责显示）。
-   *  机位方向按楼可配（focusDir），缺省全场南向——正门不朝南的楼（如行政楼朝东）单独指定 */
+   *  机位方向按楼可配（focusDir），缺省左前上方 3/4 俯视——正门不朝南的楼（如行政楼朝东）单独指定 */
   function focusBuilding(id: number) {
     const root = buildingRoots.get(id)
     const box = buildingBoxes.get(id)
@@ -671,8 +675,8 @@ export function createCampusScene(container: HTMLElement, cb: CampusSceneOptions
     const cfg = buildings.find((b) => b.id === id)
     const dir = cfg?.focusDir
       ? new THREE.Vector3(...cfg.focusDir).normalize()
-      : CAMPUS_FORWARD
-    const { pos, tg } = computeFit(box, box, dir)
+      : FOCUS_FORWARD
+    const { pos, tg } = computeFit(box, box, dir, cfg?.focusDistScale ?? 1)
     flyTo(pos, tg)
   }
 
@@ -789,7 +793,7 @@ export function createCampusScene(container: HTMLElement, cb: CampusSceneOptions
 
   /** 聚焦楼层（楼栋聚焦态的子状态）：相机飞至该层包围盒 + 楼层聚焦视觉。
    *  机位方向继承楼栋 focusDir（行政楼正门朝东——楼层聚焦与楼栋聚焦同机位方向），
-   *  缺省全场南向。楼层行清单来自 getFloors（GLB 实际节点）；页面负责信息卡/看板切换。 */
+   *  缺省左前上方 3/4 俯视（与楼栋聚焦同向，下钻不跳机位）。楼层行清单来自 getFloors（GLB 实际节点）；页面负责信息卡/看板切换。 */
   function focusFloor(buildingId: number, floorKey: string) {
     const node = buildingFloors.get(buildingId)?.get(floorKey)
     if (!node) return
@@ -800,8 +804,8 @@ export function createCampusScene(container: HTMLElement, cb: CampusSceneOptions
     applyFloorFocus(node)
     const box = new THREE.Box3().setFromObject(node)
     const cfg = buildings.find((b) => b.id === buildingId)
-    const dir = cfg?.focusDir ? new THREE.Vector3(...cfg.focusDir).normalize() : CAMPUS_FORWARD
-    const { pos, tg } = computeFit(box, box, dir)
+    const dir = cfg?.focusDir ? new THREE.Vector3(...cfg.focusDir).normalize() : FOCUS_FORWARD
+    const { pos, tg } = computeFit(box, box, dir, cfg?.focusDistScale ?? 1)
     // 地下层（三期批A）：全园区地面渐变半透露出地下层；视线焦点抬回地面高度、
     // 相机保持在地上高度俯视穿透明地面看。选回地上层时恢复地面不透明
     if (Number(floorKey) < 0) {
@@ -824,8 +828,8 @@ export function createCampusScene(container: HTMLElement, cb: CampusSceneOptions
     const box = buildingBoxes.get(focusedId)
     if (!box) return
     const cfg = buildings.find((b) => b.id === focusedId)
-    const dir = cfg?.focusDir ? new THREE.Vector3(...cfg.focusDir).normalize() : CAMPUS_FORWARD
-    const { pos, tg } = computeFit(box, box, dir)
+    const dir = cfg?.focusDir ? new THREE.Vector3(...cfg.focusDir).normalize() : FOCUS_FORWARD
+    const { pos, tg } = computeFit(box, box, dir, cfg?.focusDistScale ?? 1)
     flyTo(pos, tg)
   }
 

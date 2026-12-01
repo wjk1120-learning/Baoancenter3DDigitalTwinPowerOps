@@ -123,7 +123,8 @@ export const CAMPUS_BUILDINGS: CampusBuildingConfig[] = [
     targetFoot: FOOT[5]!,
     yaw: YAW[5] ?? 0,
     foot: REAL_FOOT[5],
-    focusDir: [-1, -0.25, 0], // 正门朝东（2026-11-18 用户）：聚焦从东看向西，拍到正门立面
+    focusDir: [-0.9, -0.7, -0.85], // 正门朝东（2026-11-18 用户）：聚焦拍到正门立面；2026-12-01 随全场聚焦机位改左前上 3/4 俯视（FOCUS_FORWARD 同角度绕 Y 转到东向：相机在东南上方看西北下，正门立面+南侧立面+屋顶同框）
+    focusDistScale: 1.5, // 宽扁楼斜俯视透视放大，缺省距离出画被两栏面板挡（2026-12-01 用户反馈），拉远 1.5 倍
   },
   {
     id: 7,
