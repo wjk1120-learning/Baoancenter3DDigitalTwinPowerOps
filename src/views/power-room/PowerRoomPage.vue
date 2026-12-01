@@ -62,14 +62,34 @@ async function loadSwitchings() {
   await loadSupers(currentId.value)?.catch(() => {})
 }
 
-/** §1.6 按房实时拉取（每次调用都发请求；失败 toast，下次点击现场重试） */
+/** §1.6 按房实时拉取（每次调用都发请求；失败 toast，下次点击现场重试）。
+ * 成功后即时换名：柜体名牌/看板以 superName 为准，采集表柜号+类型仅兜底（2026-12-01 用户口径） */
 function loadSupers(roomId: string): Promise<SwitchingSuperBrief[]> | null {
   const switchingId = switchingIdByRoom.value.get(roomId)
   if (!switchingId) return null
-  return fetchSwitchingSupers(switchingId).catch((err) => {
-    globalMessage()?.error(`${roomName(roomId)}下的柜体信息加载失败`)
-    throw err
-  })
+  return fetchSwitchingSupers(switchingId)
+    .then((supers) => {
+      applySuperNames(roomId, supers)
+      return supers
+    })
+    .catch((err) => {
+      globalMessage()?.error(`${roomName(roomId)}下的柜体信息加载失败`)
+      throw err
+    })
+}
+
+/** §1.6 绑定 → 换名映射：devCode ↔ deviceNumber 精确匹配（口径同点柜），code → superName */
+function applySuperNames(roomId: string, supers: SwitchingSuperBrief[]) {
+  const room = rooms.find((r) => r.id === roomId)
+  if (!room || !scene) return
+  const byNumber = new Map(supers.map((s) => [s.deviceNumber, s.superName]))
+  const names = new Map<string, string>()
+  for (const cab of room.rows.flat()) {
+    if (!cab.devCode) continue
+    const superName = byNumber.get(cab.devCode)
+    if (superName) names.set(cab.code, superName)
+  }
+  scene.renameCabinets(names)
 }
 
 // ---- 点柜看板状态 ----
@@ -151,7 +171,9 @@ async function onCabinetClick(hit: {
     globalMessage()?.warning(`柜「${hit.name}」未接入设备台账，无法查看开关与数据`)
     return
   }
-  selectedCabinet.value = { code: hit.code, name: hit.name, devCode, superId: bound.id }
+  // 已接入台账的柜以台账 superName 为准（采集表柜号+类型兜底）
+  const cabinetName = bound.superName || hit.name
+  selectedCabinet.value = { code: hit.code, name: cabinetName, devCode, superId: bound.id }
   focused.value = true
   try {
     switches.value = await fetchDeviceBriefsBySuper(bound.id)
@@ -160,7 +182,7 @@ async function onCabinetClick(hit: {
     globalMessage()?.error('当前柜体下的开关设备数据加载失败')
   }
   // 引擎：进入聚焦视图（隐藏其他对象+相机特写），并按同一构图 frame 摆场
-  const frame = scene?.focusCabinet(hit.code, hit.name) ?? null
+  const frame = scene?.focusCabinet(hit.code, cabinetName) ?? null
   scene?.selectCabinet(hit.code, frame, switches.value)
   // 默认选中第一个开关（测点/历史告警跟随；定稿）
   const first = switches.value[0]

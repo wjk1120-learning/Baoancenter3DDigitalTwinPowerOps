@@ -658,6 +658,33 @@ export function createPowerRoomScene(
 
   let raf = 0
 
+  /**
+   * 批量换柜名（§1.6 superName 为准、采集表柜号+类型兜底，2026-12-01 用户口径）：
+   * setRoom 建柜时名牌先用采集表名兜底，页面拿到 §1.6 绑定后按「柜号 code → superName」
+   * 调本方法换名。名牌 canvas 贴图不可改字，重建 sprite 替换（位置/回传字段保持），
+   * 柜体 userData.name 同步更新（后续点击回传的 name 即真名）；未匹配柜保持兜底名。
+   * 聚焦态跳过（总览名牌已全隐藏，聚焦大标签由页面传真名）。
+   */
+  function renameCabinets(names: Map<string, string>) {
+    if (!names.size || focusedCode) return
+    for (const child of [...content.children]) {
+      const ud = child.userData as { code?: string; name?: string; kind?: string } | undefined
+      if (!ud?.code) continue
+      const next = names.get(ud.code)
+      if (!next || next === ud.name) continue
+      if (ud.kind === 'label') {
+        const label = makeNameLabel(next)
+        label.position.copy(child.position)
+        label.userData = { kind: 'label', code: ud.code, name: next }
+        disposeContent(child)
+        content.remove(child)
+        content.add(label)
+      } else {
+        ud.name = next
+      }
+    }
+  }
+
   // ---- 点柜拾取：射线命中大柜/名牌/二级开关 → 回调；悬停变手型 ----
   const raycaster = new THREE.Raycaster()
   const pointer = new THREE.Vector2()
@@ -804,6 +831,8 @@ export function createPowerRoomScene(
 
   return {
     setRoom,
+    /** §1.6 绑定到手后批量换柜名（superName 为准，采集表名兜底） */
+    renameCabinets,
     /** 进入聚焦视图（隐藏其他对象+相机特写，返回构图 frame）；unfocus 返回总览 */
     focusCabinet,
     unfocus,
