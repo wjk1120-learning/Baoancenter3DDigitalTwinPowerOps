@@ -389,6 +389,9 @@ body {
   font-family: var(--font-sans);
   --callout-shift: 0px;
   --leader-len: 64px;
+  /* 引线仰角（负=向右上扬）。默认 48° 只对 shift=0 的 is-right 卡凑巧够到卡片角；
+     挂卡时引擎按 shift 精算覆盖（sceneManager rebuildFloorAlarmCallouts） */
+  --leader-angle: -48deg;
 }
 .floor-callout__dot {
   position: absolute;
@@ -411,12 +414,13 @@ body {
 .floor-callout.is-right .floor-callout__leader {
   left: 0;
   transform-origin: left center;
-  transform: rotate(-48deg);
+  transform: rotate(var(--leader-angle));
 }
 .floor-callout.is-left .floor-callout__leader {
   left: calc(-1 * var(--leader-len));
   transform-origin: right center;
-  transform: rotate(-48deg);
+  /* 角度取反镜像：is-left 卡在圆点左上方，同 -48° 会把线甩到点下方连不上卡 */
+  transform: rotate(calc(-1 * var(--leader-angle)));
 }
 .floor-callout__card {
   position: absolute;
@@ -756,6 +760,9 @@ body {
   --callout-shift: 0px;
   --leader-len: 64px;
   --tone: #e53e3e;
+  /* 引线仰角（负=右上扬）：默认 48° 只对 shift=0 的 is-right 卡凑巧够到卡片角，
+     挂卡时引擎按 shift 精算覆盖（sceneManager rebuildFloorAlarmCallouts） */
+  --leader-angle: -48deg;
 }
 .floor-callout.tone-warn {
   --tone: #ed8936;
@@ -783,12 +790,13 @@ body {
 .floor-callout.is-right .floor-callout__leader {
   left: 0;
   transform-origin: left center;
-  transform: rotate(-48deg);
+  transform: rotate(var(--leader-angle));
 }
 .floor-callout.is-left .floor-callout__leader {
   left: calc(-1 * var(--leader-len));
   transform-origin: right center;
-  transform: rotate(-48deg);
+  /* 角度取反镜像：is-left 卡在圆点左上方，同 -48° 会把线甩到点下方连不上卡 */
+  transform: rotate(calc(-1 * var(--leader-angle)));
 }
 .floor-callout__card {
   position: absolute;

@@ -894,6 +894,17 @@ export function createCampusScene(container: HTMLElement, cb: CampusSceneOptions
       const el = document.createElement('div')
       el.className = `floor-callout is-${side} tone-${it.tone}`
       el.style.setProperty('--callout-shift', `${it.shift}px`)
+      // 引线精确钉到卡片近端下角（.floor-callout__card：left/right 40px、bottom 46px+shift，
+      // 见 theme.css）：定长 64px@48° 只对 shift=0 恰好够到，错层卡悬空。按 shift 勾股
+      // 精算长度+仰角，尾端多 6px 塞进卡片底下（卡片 z 序在上遮住线头）；is-left 由
+      // CSS 对角度取反镜像
+      const rise = 46 + it.shift
+      const hyp = Math.hypot(40, rise)
+      el.style.setProperty('--leader-len', `${(hyp + 6).toFixed(2)}px`)
+      el.style.setProperty(
+        '--leader-angle',
+        `-${((Math.atan2(rise, 40) * 180) / Math.PI).toFixed(2)}deg`,
+      )
       el.innerHTML = it.html
       const obj = new CSS2DObject(el)
       obj.position.copy(pos)
