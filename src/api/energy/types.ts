@@ -1,4 +1,4 @@
-/** docs/FY-Hospital-API.md 能耗管理模块（§2.1/§2.2/§2.4/§2.6-2.8/§2.9） */
+/** docs/BZ-Hospital-API.md 能耗管理模块（§2.1/§2.2/§2.4/§2.6-2.8/§2.9） */
 
 /** §2.1 BuildingStat（分楼栋统计值） */
 export interface EnergyBuildingStat {

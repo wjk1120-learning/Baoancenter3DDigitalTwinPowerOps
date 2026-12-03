@@ -1,15 +1,11 @@
 import * as THREE from 'three'
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 
 type EnvEntry = {
   texture: THREE.Texture
   pmrem: THREE.PMREMGenerator
-  extra?: { dispose: () => void }
 }
 
 const campusEnvByRenderer = new WeakMap<THREE.WebGLRenderer, EnvEntry>()
-const powerEnvByRenderer = new WeakMap<THREE.WebGLRenderer, EnvEntry>()
-let lastCampusEnv: THREE.Texture | null = null
 
 /** 户外天空环境贴图：玻璃才能映出蓝天/地平线，而不是室内棚灯 */
 function makeSkyEquirectTexture(): THREE.CanvasTexture {
@@ -58,10 +54,8 @@ function disposeEntry(
   const entry = map.get(renderer)
   if (!entry) return
   if (scene.environment === entry.texture) scene.environment = null
-  if (lastCampusEnv === entry.texture) lastCampusEnv = null
   entry.texture.dispose()
   entry.pmrem.dispose()
-  entry.extra?.dispose()
   map.delete(renderer)
 }
 
@@ -80,32 +74,6 @@ export function initCampusEnvironment(
     entry = { texture: rt.texture, pmrem }
     campusEnvByRenderer.set(renderer, entry)
   }
-  lastCampusEnv = entry.texture
   bindEnv(scene, entry.texture, 1)
   return () => disposeEntry(renderer, campusEnvByRenderer, scene)
-}
-
-export function getCampusEnvironment(): THREE.Texture | null {
-  return lastCampusEnv
-}
-
-/**
- * 配电房室内棚灯 IBL。必须用当前 renderer 生成：
- * 医院总览的 PMREM 不能拿到配电房另一套 WebGL 上，否则金属柜会发灰失色。
- */
-export function initPowerRoomEnvironment(
-  renderer: THREE.WebGLRenderer,
-  scene: THREE.Scene,
-): () => void {
-  let entry = powerEnvByRenderer.get(renderer)
-  if (!entry) {
-    const pmrem = new THREE.PMREMGenerator(renderer)
-    const studio = new RoomEnvironment()
-    const rt = pmrem.fromScene(studio, 0.04)
-    studio.dispose()
-    entry = { texture: rt.texture, pmrem }
-    powerEnvByRenderer.set(renderer, entry)
-  }
-  bindEnv(scene, entry.texture, 1)
-  return () => disposeEntry(renderer, powerEnvByRenderer, scene)
 }

@@ -1,4 +1,4 @@
-/** §5.33 CetDataType（docs/FY-Hospital-API.md 配置中心模块·数据类型字典） */
+/** §5.33 CetDataType（docs/BZ-Hospital-API.md 配置中心模块·数据类型字典） */
 
 /** CET 数据类型字典行（typeCode ↔ DataID 映射，供电能参数曲线 §2.9 入参校验/选择） */
 export interface CetDataType {

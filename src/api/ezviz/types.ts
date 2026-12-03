@@ -1,4 +1,4 @@
-/** 萤石视频监控模块契约类型（docs/FY-Hospital-API.md §6，字段只认文档所载） */
+/** 萤石视频监控模块契约类型（docs/BZ-Hospital-API.md §6，字段只认文档所载） */
 
 /** §6.1 摄像头台账（CameraVo） */
 export interface CameraVo {

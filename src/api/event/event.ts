@@ -1,12 +1,11 @@
 /**
- * 事件接口（§3 事件管理模块，契约唯一依据 = docs/FY-Hospital-API.md）。
- * 当前范围：3.1 today 分页 / 3.2 grouped 聚合 / 3.4 stats 统计 / 3.10 handle / 3.9 sync
+ * 事件接口（§3 事件管理模块，契约唯一依据 = docs/BZ-Hospital-API.md）。
+ * 当前范围：3.1 today 全量 / 3.2 grouped 聚合 / 3.4 stats 统计 / 3.10 handle
  * / 今日等级分布（契约无「今日×等级」现成接口，由 3.1 真实计数归并）。
- * 楼栋(3.7/3.8)、箱柜(3.5)、设备级(3.3/3.4) 接口随 4.2~4.5 页面按文档逐条补；
+ * 另含设备历史(3.3)、箱柜分级(3.5)、楼栋告警数(3.7/3.8) 与未处理列表(3.11) 接口；
  * 映射纯函数见 ./mappers。实现不参考福永 api 层代码（仅结构对照）。
  */
 import { bzGet, bzPost, DATA_FETCH_TIMEOUT_MS } from '../../utils/http'
-import { runWithConcurrency } from '../../utils/concurrency'
 import type { AlertEventLevel, AlertItem } from '../hospital/types'
 import type {
   BuildingDailyAlarm,
@@ -16,7 +15,6 @@ import type {
   EventLevelStats,
   EventStatsResult,
   EventStatsVo,
-  PageResult,
   SuperDeviceAlarmStats,
 } from './types'
 import {
@@ -27,28 +25,22 @@ import {
   normalizeEventLevel,
 } from './mappers'
 
-/** 后端默认 limit=50；需显式传参才能拿全量 */
-export const EVENT_LIST_LIMIT = 2000
-
 /** CET 统一请求：信封解包/GET 闪断重试由 utils/http 拦截器处理；silent 后台拉取失败不弹窗 */
 async function eventGet<T>(path: string): Promise<T> {
   return bzGet<T>(path, undefined, { timeout: DATA_FETCH_TIMEOUT_MS, silent: true })
 }
 
-/** 3.1 今日告警（v5.9.2 起契约取消分页：List<EventBrief> 直返，page/pageSize 参数废弃忽略；
- *  返回形状保持 {total, rows} 以不破坏既有调用方（今日等级分布派生）） */
-export async function fetchTodayEvents(page = 1, pageSize = 50): Promise<PageResult<EventInfo>> {
-  void page
-  void pageSize
+/** 3.1 今日告警全量 → EventInfo[]（今日等级分布专用；v5.9.2 起契约取消分页，
+ *  List<EventBrief> 直返，一次请求即全量。面板用的 AlertItem 版见 fetchTodayAlerts） */
+async function fetchTodayEventInfos(): Promise<EventInfo[]> {
   const data = await eventGet<EventBrief[] | null>('/event/today')
-  const rows = (Array.isArray(data) ? data : [])
+  return (Array.isArray(data) ? data : [])
     .map((raw) => {
       const brief = coerceEventBrief(raw)
       if (brief) return briefToEventInfo(brief)
       return coerceEventInfo(raw)
     })
     .filter((e): e is EventInfo => e != null)
-  return { total: rows.length, rows }
 }
 
 /** 3.1 今日告警全量 → AlertItem[]（医院总览告警面板专用：WS 断线重连/单条推送后的
@@ -127,11 +119,6 @@ export async function handleEvent(eventId: string): Promise<boolean> {
   return data === true
 }
 
-/** 3.9 手动触发事件同步（POST /event/sync）；互斥锁语义：已有同步执行时返回 0 不排队 */
-export function syncEvents(): Promise<number> {
-  return bzPost<number>('/event/sync', undefined, { timeout: DATA_FETCH_TIMEOUT_MS })
-}
-
 function normalizeEventStatsVo(raw: unknown): EventStatsVo {
   // §3.6 契约字段（camelCase，handleRate 无告警时为 0.00）；不做大小写兜底
   const o = (raw ?? {}) as Record<string, unknown>
@@ -185,13 +172,6 @@ export async function fetchDeviceHistoryEvents(deviceId: number): Promise<EventB
   if (!deviceId) return []
   const data = await eventGet<unknown[]>(`/event/devices/${deviceId}/events`)
   return (data ?? []).map(coerceEventBrief).filter((e): e is EventBrief => e != null)
-}
-
-/** §3.4 按设备统计历史告警数（GET /event/devices/{deviceId}/count，全部事件口径） */
-export async function fetchDeviceEventCount(deviceId: number): Promise<number> {
-  if (!deviceId) return 0
-  const data = await eventGet<unknown>(`/event/devices/${deviceId}/count`)
-  return Number(data) || 0
 }
 
 /** §3.7 楼栋当前告警数（GET /event/buildings/{buildingId}/current-count → Long；
@@ -284,28 +264,12 @@ export interface TodayLevelDistribution {
 }
 
 /**
- * 今日等级分布：§3.1 全量分页拉取后按 eventLevel 计数（契约无「今日×等级」现成接口）。
+ * 今日等级分布：§3.1 全量拉取后按 eventLevel 计数（契约无「今日×等级」现成接口）。
  * 前端不缓存（2026-11-25 用户拍板）。拉取失败返回 null（调用方显示「—」，不假 0）。
  */
 export async function fetchTodayLevelDistribution(): Promise<TodayLevelDistribution | null> {
   try {
-    const pageSize = 100
-    const first = await fetchTodayEvents(1, pageSize)
-    const rows: EventInfo[] = [...first.rows]
-    const total = Number(first.total) || 0
-    if (rows.length && rows.length < total) {
-      // 首页探测 total，再并发拉剩余页（封顶 20 页）
-      const totalPages = Math.min(20, Math.ceil(total / pageSize))
-      const restPages = Array.from({ length: totalPages - 1 }, (_, i) => i + 2)
-      const rest = await runWithConcurrency(restPages, 4, async (page) => {
-        const data = await fetchTodayEvents(page, pageSize).catch(() => ({
-          total: 0,
-          rows: [] as EventInfo[],
-        }))
-        return data.rows
-      })
-      for (const pageRows of rest) rows.push(...pageRows)
-    }
+    const rows = await fetchTodayEventInfos()
     const counts: Record<AlertEventLevel, number> = { 1: 0, 2: 0, 3: 0, 4: 0 }
     for (const r of rows) {
       const lv = Number(r.eventLevel)

@@ -1,5 +1,5 @@
-// TODO(4.0 登录移植)：对齐福永 requiredUrl 强校验并配套 .env（VITE_AUTH_LOGIN_URL /
-// VITE_OPERATIONS_URL）；宝中 .env 未建，此前可缺省读取，缺值时相关功能降级不崩启动。
+// TODO：对齐福永 requiredUrl 强校验。.env 已配 VITE_AUTH_LOGIN_URL / VITE_OPERATIONS_URL，
+// 当前为缺省读取，缺值时相关功能降级不崩启动。
 /** 运维平台独立地址（未配置 = 空，点击提示未配置） */
 export const OPERATIONS_EXTERNAL_URL =
   (import.meta.env.VITE_OPERATIONS_URL as string | undefined)?.trim() ?? ''

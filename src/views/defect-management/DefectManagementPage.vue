@@ -321,7 +321,6 @@ async function openDeviceDetail(row: DefectListRow) {
         :rows="listRows"
         :total="total"
         :page="page"
-        :page-size="PAGE_SIZE"
         :total-pages="totalPages"
         :loading="loading"
         :channel-label="channelLabel"

@@ -1,7 +1,7 @@
 export interface NavItemConfig {
   id: string
   name: string
-  /** 视图路径（暂无 router，对应 App.vue 的视图表） */
+  /** 视图路径（router 路由表与本清单同源） */
   route: string
   /** 为 true 时不进本工程视图：有 OPERATIONS_EXTERNAL_URL 则新开窗口，否则提示未配置 */
   openInNewWindow?: boolean

@@ -1,6 +1,6 @@
 /**
  * 配置中心·能耗统计接口（§5.24-5.32，照搬福永配置中心参考包；
- * 楼层路径段 encodeURIComponent，删除为「先清空(§5.31 空组)后删(§5.32)」两步协议）。
+ * 楼层路径段 encodeURIComponent；删除走 §5.31 提交空数组一步完成，§5.32 删除接口前端不调用）。
  */
 import { configGet, configPost, deleteConfig } from './configuration'
 
@@ -59,6 +59,3 @@ export const addFloorStats = (group: FloorGroupKey, devices: StatsDevice[]) =>
 
 export const updateFloorStats = (group: FloorGroupKey, devices: StatsDevice[]) =>
   configPost<FloorStatsGroup>(`${floorPath(group)}/update`, { devices })
-
-export const deleteFloorStats = (group: FloorGroupKey) =>
-  deleteConfig(`${floorPath(group)}/delete`)

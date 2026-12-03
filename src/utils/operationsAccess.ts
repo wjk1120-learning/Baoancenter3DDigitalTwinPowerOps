@@ -1,6 +1,6 @@
-// TODO(登录移植): 福永此处入参是 api/auth/types 的 AuthUserInfo；登录移植后把
-// NavUser 换回 AuthUserInfo 并在 TopBar 传 readAuthUser() 的会话用户。
-/** 登录前的最小用户形状：只有权限判定需要的字段 */
+// TODO: 福永此处入参是 api/auth/types 的 AuthUserInfo，可考虑把 NavUser 换回 AuthUserInfo
+// （TopBar 已传 readAuthUser() 的会话用户，结构上兼容，换不换不影响行为）。
+/** 最小用户形状：只有权限判定需要的字段（AuthUserInfo 的结构子集） */
 export interface NavUser {
   /** 认证中心用户等级：0=管理员、1=普通员工、2=外部人员 */
   userLevel?: number
@@ -28,7 +28,7 @@ export function canAccessOperationsPlatform(user: NavUser | null): boolean {
 /**
  * 配置中心入口权限：外部人员不可见不可进（福永 operationsAccess.ts 同款；
  * 路由兜底见 router/index.ts beforeEach）。写操作按钮的按层级显隐另见
- * views/configuration/useConfiguration.ts 的 canWriteConfiguration。
+ * views/configuration/composables/useConfiguration.ts 的 canWriteConfiguration。
  */
 export function canAccessConfigurationCenter(user: NavUser | null): boolean {
   return isInternalStaff(user)

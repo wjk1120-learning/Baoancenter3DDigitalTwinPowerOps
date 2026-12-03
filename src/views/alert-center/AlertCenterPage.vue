@@ -9,7 +9,6 @@ import {
 } from '../../api/event/event'
 import { groupLatestTime, mapEventInfoToAlert } from '../../api/event/mappers'
 import type { DeviceEventGroup, EventInfo, EventStatsResult } from '../../api/event/types'
-import { saveAlertSnapshot } from '../../config/alertDetail'
 import { distCount, gradeOf, groupCount } from './composables/groupMeta'
 import AlertStatsCharts from './components/AlertStatsCharts.vue'
 import AlertDetailDrawer from '../../components/AlertDetailDrawer.vue'
@@ -17,7 +16,7 @@ import AlertKpiBar from './components/AlertKpiBar.vue'
 import AlertGroupsTable from './components/AlertGroupsTable.vue'
 import AlertGroupModal from './components/AlertGroupModal.vue'
 
-// 告警中心（福永 AlertCenterPage 同构；实时 store 接线随 4.5 面板任务补，当前列表/统计直连 api/event）
+// 告警中心（福永 AlertCenterPage 同构；列表/统计直连 api/event，不做前端缓存）
 defineOptions({ name: 'AlertCenterPage' })
 
 const detailAlert = ref<AlertItem | null>(null)
@@ -147,7 +146,6 @@ function openEventDetail(e: EventInfo) {
     deviceId: e.deviceId || group?.deviceId || '',
     deviceName: e.deviceName || group?.deviceName || '',
   })
-  saveAlertSnapshot(item)
   detailAlert.value = item
 }
 

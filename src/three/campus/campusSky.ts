@@ -55,12 +55,3 @@ export function createCampusSkyDome(): THREE.Mesh {
   mesh.raycast = () => {}
   return mesh
 }
-
-export function updateCampusSkySun(group: THREE.Object3D, dir: THREE.Vector3) {
-  const sky = group.getObjectByName('__campusSky')
-  if (!(sky instanceof THREE.Mesh)) return
-  const mat = sky.material
-  if (mat instanceof THREE.ShaderMaterial && mat.uniforms.uSun) {
-    ;(mat.uniforms.uSun.value as THREE.Vector3).copy(dir).normalize()
-  }
-}

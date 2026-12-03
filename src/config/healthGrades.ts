@@ -21,11 +21,6 @@ export function healthGrade(h: number | null): Exclude<HealthGrade, 'all'> | nul
   return 'terrible'
 }
 
-export function emptyGradeCounts(): Record<HealthGrade, number> {
-  return { all: 0, excellent: 0, good: 0, fair: 0, poor: 0, terrible: 0 }
-}
-
-
 /** 1.20 五档统计 → 五卡一一对应（口径与医院总览健康度面板一致） */
 export function gradeCountsFromLevelStats(stats: DeviceHealthLevelStats): Record<HealthGrade, number> {
   const { excellentCount, goodCount, fairCount, poorCount, terribleCount, totalCount } = stats

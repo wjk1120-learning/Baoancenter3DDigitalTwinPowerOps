@@ -19,7 +19,7 @@ const CHART_GRADES = GRADE_META
 
 const gradeTotal = computed(() => CHART_GRADES.reduce((s, g) => s + (props.gradeCounts[g.id] ?? 0), 0))
 
-// ============ 今日告警分布（§3.1 GET /FY/event/today 真实计数；无告警画空态，不造假扇区） ============
+// ============ 今日告警分布（§3.1 GET /BZ/event/today 真实计数；无告警画空态，不造假扇区） ============
 
 /** 四档（1紧急 2严重 3一般 4提醒），沿用告警色板（提醒=muted 灰，同 AlertDetailDrawer） */
 const TODAY_LEVEL_META: { id: AlertEventLevel; label: string; color: string }[] = [

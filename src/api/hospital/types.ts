@@ -17,7 +17,7 @@ export interface AlertItem {
   /** 四级等级，缺省时按 level 回退 */
   eventLevel?: AlertEventLevel
   system: string
-  /** 告警处理状态；闭环逻辑未实现，界面需标注 */
+  /** 告警处理状态（pending 未处理 / done 已处理，处理入口见 §3.10 handleEvent） */
   status: 'pending' | 'processing' | 'done'
   /** CET 设备 ID（EventBrief 已无此字段，WS EventInfo 仍可能有） */
   deviceId?: string
@@ -68,82 +68,4 @@ export interface HistoryAlertRow {
   level: AlertItem['level']
   status: AlertItem['status']
   eventLevel?: AlertEventLevel
-}
-
-/** 变压器三相读数（null = 测点未识别，区别于真实 0 值） */
-export interface TransformerPhase {
-  phase: 'A' | 'B' | 'C'
-  voltage: number | null
-  current: number | null
-}
-
-export interface TransformerReading {
-  id: string
-  name: string
-  phases: TransformerPhase[]
-}
-
-/** 医院总览数据 */
-export interface HospitalOverview {
-  electricityToday: number
-  /** 昨日用电量（kWh），来自 GET /FY/energy/yesterday */
-  electricityYesterday: number
-  /** 用电量较昨日（环比，%） */
-  electricityChange: number
-  /** 今日碳排放（kg，CET carbonKg/1000） */
-  carbonEmission: number
-  /** 昨日碳排放（kg，GET /FY/energy/yesterday / 近7日历史）；碳排环比的唯一对比基数 */
-  carbonYesterdayKg: number
-  /** 碳排放较昨日（环比，%） */
-  carbonEmissionChange: number
-  /** 设备总数（GET /FY/device/count；不是能耗有效测点数） */
-  totalDevices: number
-  /** 总功率（kW） */
-  totalPower: number
-  /** 总功率较昨日（环比，%） */
-  totalPowerChange: number
-  pointOnline: { name: string; rate: number }[]
-  transformers: TransformerReading[]
-  healthScore: number
-  healthText: string
-  /** 医院整体健康度细分指标（设备/用水/用电/运维） */
-  healthDetail: HealthDetail[]
-}
-
-/** 医院健康度细分指标 */
-export interface HealthDetail {
-  name: string
-  score: number
-  grade: string
-}
-
-/** 运维完成情况 */
-export interface OpsProgressItem {
-  name: string
-  status: 'done' | 'processing' | 'pending'
-}
-
-export interface OpsProgressData {
-  total: number
-  done: number
-  items: OpsProgressItem[]
-}
-
-/** 历史趋势点 */
-export interface TrendPoint {
-  time: string
-  value: number
-}
-
-/** 主要设备监测：下拉清单与三相读数均由后端下发，前端不写死 */
-export interface PrimaryMonitorDevice {
-  deviceId: string
-  name: string
-}
-
-export interface PrimaryDeviceMonitor {
-  deviceId: string
-  /** 设备离线/采集无效（CET 返回 ±2^31 哨兵值），读数不可信 */
-  offline?: boolean
-  phases: TransformerPhase[]
 }

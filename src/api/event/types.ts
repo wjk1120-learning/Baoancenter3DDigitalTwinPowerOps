@@ -1,15 +1,15 @@
-/** CET 事件接口类型（/FY/event/*，见 docs/newapi/FY-Hospital-API(3).md） */
+/** CET 事件接口类型（/BZ/event/*，见 docs/BZ-Hospital-API.md §三） */
 
 /**
- * 告警位置（doc v3.57 起，由告警事件定位表 fy_hospital_alert_event_location 提供）。
+ * 告警位置（由告警事件定位表 bz_hospital_alert_event_location 提供）。
  * 一个设备可关联多条位置编号，全量返回；无可解析条目时整个 locations 为 null（不是空数组）。
  */
 export interface AlertLocation {
-  /** 楼栋编号（1.2 楼栋 ID：1=1号楼 2=2号楼 3=3号楼 4=家属楼 5=5号楼） */
+  /** 楼栋编号（§1.2 楼栋 ID = bz_hospital_building.id；宝中对照见 campusConfig 的 CAMPUS_BUILDINGS） */
   building: number
-  /** 楼层，取值如 "G" / "2" / "3A" */
+  /** 楼层，取值如 "G" / "2" / "-1" 地下层 */
   floor: string
-  /** 原始管理编号（该条 building/floor 的解析来源，如 FY-XX-XF-01；契约 v5.9+ 随 EventBrief 下发） */
+  /** 原始管理编号（该条 building/floor 的解析来源，如 BZ-ZY3-GF-P1#-1AA1；契约 v5.9+ 随 EventBrief 下发） */
   locationNumber?: string
 }
 
@@ -78,8 +78,6 @@ export interface EventStatsResult {
   error?: string
 }
 
-export type { PageResult } from '../shared'
-
 export interface DeviceEventGroup {
   deviceName: string
   deviceId: string
@@ -97,7 +95,7 @@ export interface EventLevelStats {
   count: number
 }
 
-/** v3.65 §3.5 箱柜分等级历史告警统计 GET /FY/event/super-devices/{superId}/level-counts */
+/** v3.65 §3.5 箱柜分等级历史告警统计 GET /BZ/event/super-devices/{superId}/level-counts */
 export interface SuperDeviceAlarmStats {
   /** 历史告警总数（全部事件口径，不区分处理状态） */
   totalAlarmCount: number
@@ -111,7 +109,7 @@ export interface SuperDeviceAlarmStats {
   infoCount: number
 }
 
-/** v3.65 §3.8 楼栋近 7 日每日告警数 GET /FY/event/buildings/{buildingId}/daily-counts */
+/** v3.65 §3.8 楼栋近 7 日每日告警数 GET /BZ/event/buildings/{buildingId}/daily-counts */
 export interface BuildingDailyAlarm {
   date: string
   alarmCount: number

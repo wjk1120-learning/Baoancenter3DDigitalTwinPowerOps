@@ -259,15 +259,6 @@ onActivated(() => {
   opacity: 0.55;
   cursor: not-allowed;
 }
-.em-btn-primary {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: var(--on-primary);
-}
-.em-btn-primary:hover:not(:disabled) {
-  background: var(--primary-600);
-  border-color: var(--primary-600);
-}
 
 .em-wall {
   position: relative;

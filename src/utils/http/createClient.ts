@@ -90,7 +90,7 @@ export function createHttpClient(options: HttpClientOptions): AxiosInstance {
         return Promise.reject(new Error(resultMsg(err.response?.data) || '未登录或令牌已失效'))
       }
 
-      // FY-Hospital-API：403 只提示，不跳登录
+      // BZ-Hospital-API：403 只提示，不跳登录
       if (status === 403) {
         const msg = extractMsg(err) || '无权限执行该操作'
         if (!cfg.silent) toastOnce(msg)

@@ -1,6 +1,6 @@
 /**
  * 配电房柜体模型模板（模块级缓存，切房不重载，归一化只做一次）：
- *   - loadProto：一级大柜（GLB 按柜名选型，见 ../config.ts CabinetModel），统一柜高 2.2；
+ *   - loadProto：一级大柜（GLB 按柜名选型，见 views/power-room/config.ts 的 CabinetModel），统一柜高 2.2；
  *   - loadKaiguanProto：二级开关单元（kaiguan.glb，照福永 smallUnitModel 三步处理：
  *     丢影棚底板 → 按材质合并 → 宽 ≤1.0 / 进深 ≤0.9 居中落地）。
  * 模板加载失败不缓存（删缓存条目，下次切房/点击重试），调用方按 null 兜过该柜继续摆。

@@ -7,7 +7,7 @@ let redirecting = false
 export function redirectUnauthorized(): void {
   clearAuthSession()
   if (redirecting) return
-  // TODO(4.0): remove this guard once VITE_AUTH_LOGIN_URL lands in .env
+  // 未配置登录地址时不做整页跳转（否则会 replace 到空地址）
   if (!AUTH_CENTER_LOGIN_URL) return
   redirecting = true
   window.location.replace(AUTH_CENTER_LOGIN_URL)

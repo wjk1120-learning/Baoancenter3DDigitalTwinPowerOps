@@ -20,9 +20,26 @@ const REAL_PAGES: Record<string, () => Promise<Component>> = {
 
 /**
  * 路由表与 navConfig 同源（id=模块名，name=页签标题）；openInNewWindow 项不进路由。
- * 子页面（如 4.3 设备详情 /device-detail）落地时在此追加显式路由；
- * 登录守卫随 4.0 登录移植补充（福永 router.beforeEach 同款）。
+ * 子页面（如设备详情 /device-detail）在下方 routes 追加显式路由；
+ * 登录守卫见下方 beforeEach（福永同款）。
  */
+/**
+ * 开发调试页：src/tests/ 下的 *DebugPage.vue（git 忽略、仅本机存在）按文件名自动注册为
+ * /tests/<kebab 名>（PowerRoomDebugPage.vue → /tests/power-room）。用 glob 收集而不是写死 import，
+ * 别人克隆没有这些文件时开发模式才不会报「找不到模块」。仅 dev 注册，生产为空数组。
+ */
+const debugPageModules = import.meta.glob<{ default: Component }>('../tests/*DebugPage.vue')
+const kebabCase = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()
+const debugRoutes = import.meta.env.DEV
+  ? Object.entries(debugPageModules).map(([file, load]) => {
+      const name = file.slice(file.lastIndexOf('/') + 1).replace(/DebugPage\.vue$/, '')
+      return {
+        path: `/tests/${kebabCase(name)}`,
+        component: () => load().then((m) => m.default),
+      }
+    })
+  : []
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
@@ -41,16 +58,8 @@ const router = createRouter({
       component: () => import('../views/device-detail/DeviceDetailPage.vue'),
       meta: { keepAlive: true },
     },
-    // 调试页仅 dev 注册（import.meta.env.DEV 构建期替换，生产不含此 chunk）
-    ...(import.meta.env.DEV
-      ? [
-          {
-            path: '/tests/power-room',
-            component: () => import('../tests/PowerRoomDebugPage.vue'),
-          },
-          { path: '/tests/camera', component: () => import('../tests/CameraDebugPage.vue') },
-        ]
-      : []),
+    // 开发调试页（见上方 debugRoutes：本机有 src/tests/*DebugPage.vue 才有内容）
+    ...debugRoutes,
     { path: '/:pathMatch(.*)*', redirect: '/hospital' },
   ],
 })

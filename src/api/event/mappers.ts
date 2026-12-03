@@ -4,7 +4,7 @@ import type { AlertLocation, DeviceEventGroup, EventBrief, EventInfo } from './t
 /**
  * 事件映射纯函数（无网络、无缓存，带单测）：EventBrief/EventInfo ↔ AlertItem/AlertDetail、
  * 等级与处理状态归一。
- * 契约唯一依据 = docs/FY-Hospital-API.md（§3 事件 / §7.1 WS 消息）；字段只认文档
+ * 契约唯一依据 = docs/BZ-Hospital-API.md（§3 事件 / §7.1 WS 消息）；字段只认文档
  * 所载（camelCase），不做福永式大小写兜底/野字段兜底/已下线字段兼容。
  */
 
@@ -24,10 +24,6 @@ export function briefToEventInfo(b: EventBrief): EventInfo {
     handleStatus: b.handleStatus,
     locations: b.locations ?? null,
   }
-}
-
-export function mapEventBriefToAlert(e: EventBrief): AlertItem {
-  return mapEventInfoToAlert(briefToEventInfo(e))
 }
 
 function formatTsMs(ts: number): string {

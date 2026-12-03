@@ -1,7 +1,7 @@
 /**
  * 设备详情 3D 场景（单柜特写，福永 DeviceScene.setDeviceFocus 的宝中简版）：
  * - 模型按柜型从 models/cabinets/*.glb 加载；模板模块级缓存 + 归一化 + clone，
- *   机制与配电房 engine/scene.ts 同款（柜高统一 2.2、内层烘缩放、失败不缓存重试）；
+ *   机制与配电房 three/power-room/scene.ts 同款（柜高统一 2.2、内层烘缩放、失败不缓存重试）；
  * - 相机机位沿用配电房 focusLayout 角度（FOV 42、俯仰 17°、偏航 12°），按单柜包围盒取景；
  * - 入场：柜体 scale.y backOut 0.45s 弹出 + 相机 1.6 倍远景 lerp 飞入；落定后柜体缓慢
  *   自转（约 80 秒一圈，福永同款；拖动暂停、松手恢复），OrbitControls 可旋转/缩放；
@@ -36,7 +36,7 @@ export function modelOfType(type: string | null | undefined): string {
   return TYPE_TO_MODEL[String(type ?? '').trim()] ?? 'peidiangui'
 }
 
-// ---- 机位（配电房 engine/scene.ts 同款常量） ----
+// ---- 机位（配电房 three/power-room/scene.ts 同款常量） ----
 const PERSP_FOV = 42
 const CAM_PITCH = (17 * Math.PI) / 180
 const CAM_YAW = (12 * Math.PI) / 180
@@ -78,7 +78,7 @@ function loadProto(model: string): Promise<THREE.Group | null> {
       .then((g) => {
         const obj = g.scene
         // 归一化：统一柜高、居中 x/z、落地 y=0；缩放烘在内层（入场动画写外层 scale.y，
-        // 缩放在克隆根上会被动画覆盖——配电房 engine/scene.ts 同款分层）
+        // 缩放在克隆根上会被动画覆盖——配电房 three/power-room/scene.ts 同款分层）
         const box = new THREE.Box3().setFromObject(obj)
         const size = box.getSize(new THREE.Vector3())
         const scale = size.y > 0 ? CABINET_HEIGHT / size.y : 1

@@ -1,5 +1,5 @@
 /**
- * 配置中心接口（契约唯一依据 = docs/FY-Hospital-API.md；字典/数据类型 CRUD 照搬
+ * 配置中心接口（契约唯一依据 = docs/BZ-Hospital-API.md；字典/数据类型 CRUD 照搬
  * 福永配置中心参考包，适配点：fyGet/fyPost → bzGet/bzPost）。
  * 4.2④ 测点抽屉「电能参数趋势」用：§5.33 数据类型字典（typeCode ↔ DataID）。
  */

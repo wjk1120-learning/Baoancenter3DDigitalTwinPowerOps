@@ -20,7 +20,6 @@ defineProps<{
   rows: DefectListRow[]
   total: number
   page: number
-  pageSize: number
   totalPages: number
   loading: boolean
   /** 左侧楼栋树筛选标签（'' = 全部楼栋） */
@@ -216,9 +215,6 @@ function dash(v: string | null | undefined): string {
 .mono {
   font-family: var(--font-mono);
   font-size: 13px;
-}
-.muted {
-  color: var(--muted);
 }
 
 .defect-num {
